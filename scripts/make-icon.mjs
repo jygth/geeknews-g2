@@ -16,7 +16,7 @@ for (let y = 0; y < 24; y++) {
   const row = y * (1 + 24 * 4)
   for (let x = 0; x < 24; x++) {
     const on = grid[y >> 1][x >> 1]
-    raw.set(on ? [255, 255, 255, 255] : [0, 0, 0, 0], row + 1 + x * 4)
+    raw.set(on ? [0xf4, 0xf4, 0xf4, 255] : [0, 0, 0, 0], row + 1 + x * 4)
   }
 }
 const chunk = (type, data) => {

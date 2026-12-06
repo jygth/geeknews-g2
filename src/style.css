@@ -1,0 +1,114 @@
+html, body {
+  margin: 0;
+  background: #232323;
+  color: #e5e5e5;
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+#app {
+  box-sizing: border-box;
+  padding: 20px 16px 32px;
+}
+
+.panel {
+  max-width: 560px;
+  margin: 0 auto;
+  display: grid;
+  gap: 14px;
+}
+
+.hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.sub {
+  margin: 2px 0 0;
+  color: #a3a3a3;
+  font-size: 13px;
+}
+
+button {
+  font: inherit;
+  font-size: 14px;
+  color: #e5e5e5;
+  background: #3a3a3a;
+  border: 1px solid #4a4a4a;
+  border-radius: 8px;
+  padding: 8px 14px;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.help {
+  font-size: 13px;
+  color: #b5b5b5;
+  background: #2c2c2c;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.items li {
+  background: #2c2c2c;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.items li.open {
+  border-color: #6fcf73;
+}
+
+.items .t {
+  font-weight: 600;
+}
+
+.items .r {
+  display: inline-block;
+  min-width: 1.6em;
+  color: #6fcf73;
+}
+
+.items .m {
+  color: #8f8f8f;
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.items .s {
+  display: none;
+  white-space: pre-wrap;
+  margin-top: 8px;
+  font-size: 14px;
+  color: #d0d0d0;
+}
+
+.items li.open .s {
+  display: block;
+}
+
+.foot {
+  color: #8f8f8f;
+  font-size: 12px;
+  margin: 0;
+}

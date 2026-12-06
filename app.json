@@ -1,0 +1,16 @@
+{
+  "package_id": "com.codex.geeknewsg2",
+  "name": "GeekNews G2",
+  "version": "0.1.0",
+  "edition": "202601",
+  "min_sdk_version": "0.0.16",
+  "entrypoint": "index.html",
+  "permissions": [
+    {
+      "name": "network",
+      "desc": "Downloads the latest GeekNews topics and their Korean summaries (a JSON copy of the public RSS feed on GitHub Pages).",
+      "whitelist": ["https://jygth.github.io"]
+    }
+  ],
+  "supported_languages": ["ko", "en"]
+}

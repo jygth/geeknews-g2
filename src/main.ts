@@ -1,8 +1,21 @@
 import { OsEventTypeList, waitForEvenAppBridge, type EvenAppBridge } from '@evenrealities/even_hub_sdk'
 import { collectEventTypes, isClick, isDoubleClick, isExit, CLICK_DEBOUNCE_MS } from './events'
 import { feedUrl, fetchFeed, parseFeedJson, type Feed } from './feed'
-import { detailText, listHeader, listItemName, selectedIndex } from './format'
-import { createPage, detailPage, listPage, messagePage, rebuildPage } from './lens'
+import { detailText, listHeaderLeft } from './format'
+import {
+  createPage,
+  detailPage,
+  HEADER_ID,
+  HEADER_NAME,
+  LIST_ID,
+  LIST_NAME,
+  listPage,
+  messagePage,
+  rebuildPage,
+  updateText,
+  type Page,
+} from './lens'
+import { pageOf, paginate, renderHeader, renderListBody, type ListEntry } from './listLayout'
 import { mountPhoneUi } from './phoneUi'
 
 const CACHE_KEY = 'gn.feed.v1'
@@ -23,6 +36,12 @@ let view: View = { kind: 'loading' }
 let pageCreated = false
 let shownAt = 0
 let lastClickAt = 0
+/** Topic under the list cursor; kept while reading so "back" returns to it. */
+let cursor = 0
+let pages: Array<[number, number]> = []
+/** What the list page on the glasses shows now, so a cursor move sends only what changed. */
+let shownHeader = ''
+let shownBody = ''
 
 const root = document.querySelector<HTMLElement>('#app')
 if (!root) throw new Error('#app missing')
@@ -61,7 +80,13 @@ function withTimeout<T>(p: Promise<T>, label: string): Promise<T | false> {
   })
 }
 
-function present(page: ReturnType<typeof listPage>): Promise<void> {
+function enqueue(run: () => Promise<void>): Promise<void> {
+  const next = chain.then(run, run)
+  chain = next
+  return next
+}
+
+function present(page: Page): Promise<void> {
   const run = async () => {
     if (!bridge) return
     const b = bridge
@@ -77,13 +102,18 @@ function present(page: ReturnType<typeof listPage>): Promise<void> {
     if (ok) shownAt = Date.now()
     else console.error('[gn] page update rejected by host')
   }
-  const next = chain.then(run, run)
-  chain = next
-  return next
+  return enqueue(run)
 }
 
-function itemNames(): string[] {
-  return feed ? feed.items.map(listItemName) : []
+function entries(): ListEntry[] {
+  return feed ? feed.items.map((i) => ({ rank: i.rank, title: i.title })) : []
+}
+
+function listTexts(): { header: string; body: string } {
+  const list = entries()
+  const p = pageOf(pages, cursor)
+  const header = renderHeader(listHeaderLeft(feed?.fetchedAt ?? '', offline), `${p + 1}/${pages.length}`)
+  return { header, body: renderListBody(list, cursor, pages) }
 }
 
 async function showList(): Promise<void> {
@@ -95,14 +125,41 @@ async function showList(): Promise<void> {
     return
   }
   view = { kind: 'list' }
+  pages = paginate(entries())
+  cursor = Math.max(0, Math.min(feed.items.length - 1, cursor))
   refreshPhone()
-  await present(listPage(listHeader(feed.fetchedAt, feed.items.length, offline), itemNames()))
+  const { header, body } = listTexts()
+  shownHeader = header
+  shownBody = body
+  await present(listPage(header, body))
+}
+
+/** Move the list cursor: only the changed text goes over BLE, no page rebuild. */
+function moveCursor(delta: number): void {
+  if (!feed) return
+  const next = Math.max(0, Math.min(feed.items.length - 1, cursor + delta))
+  if (next === cursor) return
+  cursor = next
+  refreshPhone()
+  void enqueue(async () => {
+    if (!bridge || view.kind !== 'list') return
+    const b = bridge
+    // Coalesce fast swipes: render whatever the cursor is by the time we run.
+    const { header, body } = listTexts()
+    if (header !== shownHeader) {
+      if (await withTimeout(updateText(b, HEADER_ID, HEADER_NAME, header), 'header update')) shownHeader = header
+    }
+    if (body !== shownBody) {
+      if (await withTimeout(updateText(b, LIST_ID, LIST_NAME, body), 'list update')) shownBody = body
+    }
+  })
 }
 
 async function showDetail(index: number): Promise<void> {
   if (!feed || feed.items.length === 0) return
   const i = Math.max(0, Math.min(feed.items.length - 1, index))
   view = { kind: 'detail', index: i }
+  cursor = i
   refreshPhone()
   await present(detailPage(detailText(feed.items[i], feed.items.length)))
 }
@@ -132,6 +189,7 @@ async function refresh(userAsked = false): Promise<void> {
   try {
     const fresh = await fetchFeed(feedUrl())
     const changed = !feed || feed.fetchedAt !== fresh.fetchedAt || offline
+    if (feed && feed.items[0]?.id !== fresh.items[0]?.id && view.kind !== 'detail') cursor = 0
     feed = fresh
     feedError = null
     offline = false
@@ -186,9 +244,13 @@ function onHubEvent(event: Parameters<Parameters<EvenAppBridge['onEvenHubEvent']
       void bridge?.shutDownPageContainer(1)
       return
     }
-    if (isClick(types) && event.listEvent) {
+    if (scrollDown || scrollUp) {
+      moveCursor(scrollDown ? 1 : -1)
+      return
+    }
+    if (isClick(types)) {
       if (debounced()) return
-      void showDetail(selectedIndex(event.listEvent, itemNames()))
+      void showDetail(cursor)
     }
     return
   }
